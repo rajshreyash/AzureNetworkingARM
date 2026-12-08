@@ -1,21 +1,33 @@
 {
     "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
-    "contentVersion": "1.0.0.0",
+    "contentVersion": "2.0.0.0",
     "parameters": {
         "location": {
             "value": "centralindia"
         },
         "virtualNetworkName": {
-            "value": "practice-vnet"
+            "value": "application-vnet"
         },
         "virtualNetworkAddressPrefix": {
             "value": "10.0.0.0/16"
         },
-        "subnetName": {
-            "value": "application-subnet"
+        "appServiceSubnetName": {
+            "value": "appservice-integration-subnet"
         },
-        "subnetAddressPrefix": {
-            "value": "10.0.1.0/24"
+        "appServiceSubnetAddressPrefix": {
+            "value": "10.0.1.0/26"
+        },
+        "sqlManagedInstanceSubnetName": {
+            "value": "sqlmi-subnet"
+        },
+        "sqlManagedInstanceSubnetAddressPrefix": {
+            "value": "10.0.2.0/24"
+        },
+        "sqlManagedInstanceNetworkSecurityGroupName": {
+            "value": "sqlmi-nsg"
+        },
+        "sqlManagedInstanceRouteTableName": {
+            "value": "sqlmi-route-table"
         }
     }
 }

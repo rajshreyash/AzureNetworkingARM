@@ -9,12 +9,12 @@
       "type": "string",
       "defaultValue": "[resourceGroup().location]",
       "metadata": {
-        "description": "Azure region where the virtual network will be created."
+        "description": "Azure region where the networking resources will be created."
       }
     },
     "virtualNetworkName": {
       "type": "string",
-      "defaultValue": "practice-vnet",
+      "defaultValue": "application-vnet",
       "metadata": {
         "description": "Name of the Azure Virtual Network."
       }
@@ -23,29 +23,76 @@
       "type": "string",
       "defaultValue": "10.0.0.0/16",
       "metadata": {
-        "description": "Address space assigned to the virtual network."
+        "description": "Address space assigned to the Virtual Network."
       }
     },
-    "subnetName": {
+    "appServiceSubnetName": {
       "type": "string",
-      "defaultValue": "application-subnet",
+      "defaultValue": "appservice-integration-subnet",
       "metadata": {
-        "description": "Name of the subnet within the virtual network."
+        "description": "Name of the dedicated App Service VNet integration subnet."
       }
     },
-    "subnetAddressPrefix": {
+    "appServiceSubnetAddressPrefix": {
       "type": "string",
-      "defaultValue": "10.0.1.0/24",
+      "defaultValue": "10.0.1.0/26",
       "metadata": {
-        "description": "Address prefix assigned to the subnet."
+        "description": "Address prefix assigned to the App Service VNet integration subnet."
+      }
+    },
+    "sqlManagedInstanceSubnetName": {
+      "type": "string",
+      "defaultValue": "sqlmi-subnet",
+      "metadata": {
+        "description": "Name of the dedicated SQL Managed Instance subnet."
+      }
+    },
+    "sqlManagedInstanceSubnetAddressPrefix": {
+      "type": "string",
+      "defaultValue": "10.0.2.0/24",
+      "metadata": {
+        "description": "Address prefix assigned to the SQL Managed Instance subnet."
+      }
+    },
+    "sqlManagedInstanceNetworkSecurityGroupName": {
+      "type": "string",
+      "defaultValue": "sqlmi-nsg",
+      "metadata": {
+        "description": "Name of the Network Security Group associated with the SQL Managed Instance subnet."
+      }
+    },
+    "sqlManagedInstanceRouteTableName": {
+      "type": "string",
+      "defaultValue": "sqlmi-route-table",
+      "metadata": {
+        "description": "Name of the route table associated with the SQL Managed Instance subnet."
       }
     }
   },
   "variables": {},
   "resources": [
     {
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "apiVersion": "2022-07-01",
+      "name": "[parameters('sqlManagedInstanceNetworkSecurityGroupName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "securityRules": []
+      }
+    },
+    {
+      "type": "Microsoft.Network/routeTables",
+      "apiVersion": "2022-07-01",
+      "name": "[parameters('sqlManagedInstanceRouteTableName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "disableBgpRoutePropagation": false,
+        "routes": []
+      }
+    },
+    {
       "type": "Microsoft.Network/virtualNetworks",
-      "apiVersion": "2017-06-01",
+      "apiVersion": "2022-07-01",
       "name": "[parameters('virtualNetworkName')]",
       "location": "[parameters('location')]",
       "properties": {
@@ -53,12 +100,50 @@
           "addressPrefixes": [
             "[parameters('virtualNetworkAddressPrefix')]"
           ]
-        },
-        "subnets": [
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2022-07-01",
+      "name": "[format('{0}/{1}', parameters('virtualNetworkName'), parameters('appServiceSubnetName'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('virtualNetworkName'))]"
+      ],
+      "properties": {
+        "addressPrefix": "[parameters('appServiceSubnetAddressPrefix')]",
+        "delegations": [
           {
-            "name": "[parameters('subnetName')]",
+            "name": "appServiceDelegation",
             "properties": {
-              "addressPrefix": "[parameters('subnetAddressPrefix')]"
+              "serviceName": "Microsoft.Web/serverFarms"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2022-07-01",
+      "name": "[format('{0}/{1}', parameters('virtualNetworkName'), parameters('sqlManagedInstanceSubnetName'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('virtualNetworkName'))]",
+        "[resourceId('Microsoft.Network/networkSecurityGroups', parameters('sqlManagedInstanceNetworkSecurityGroupName'))]",
+        "[resourceId('Microsoft.Network/routeTables', parameters('sqlManagedInstanceRouteTableName'))]"
+      ],
+      "properties": {
+        "addressPrefix": "[parameters('sqlManagedInstanceSubnetAddressPrefix')]",
+        "networkSecurityGroup": {
+          "id": "[resourceId('Microsoft.Network/networkSecurityGroups', parameters('sqlManagedInstanceNetworkSecurityGroupName'))]"
+        },
+        "routeTable": {
+          "id": "[resourceId('Microsoft.Network/routeTables', parameters('sqlManagedInstanceRouteTableName'))]"
+        },
+        "delegations": [
+          {
+            "name": "sqlManagedInstanceDelegation",
+            "properties": {
+              "serviceName": "Microsoft.Sql/managedInstances"
             }
           }
         ]
@@ -74,13 +159,29 @@
       "type": "string",
       "value": "[resourceId('Microsoft.Network/virtualNetworks', parameters('virtualNetworkName'))]"
     },
-    "subnetName": {
+    "appServiceSubnetName": {
       "type": "string",
-      "value": "[parameters('subnetName')]"
+      "value": "[parameters('appServiceSubnetName')]"
     },
-    "subnetResourceId": {
+    "appServiceSubnetResourceId": {
       "type": "string",
-      "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('subnetName'))]"
+      "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('appServiceSubnetName'))]"
+    },
+    "sqlManagedInstanceSubnetName": {
+      "type": "string",
+      "value": "[parameters('sqlManagedInstanceSubnetName')]"
+    },
+    "sqlManagedInstanceSubnetResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('virtualNetworkName'), parameters('sqlManagedInstanceSubnetName'))]"
+    },
+    "sqlManagedInstanceNetworkSecurityGroupResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Network/networkSecurityGroups', parameters('sqlManagedInstanceNetworkSecurityGroupName'))]"
+    },
+    "sqlManagedInstanceRouteTableResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Network/routeTables', parameters('sqlManagedInstanceRouteTableName'))]"
     }
   }
 }
